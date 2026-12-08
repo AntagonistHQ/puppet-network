@@ -29,7 +29,7 @@
 #   Provide an alternative custom template to use for configuration of:
 #   - On Debian: file fragments in /etc/network/interfaces
 #   - On RedHat: files /etc/sysconfig/network-scripts/ifcfg-${name}
-#   You can copy and adapt network/templates/interface/${::osfamily}.erb
+#   You can copy and adapt network/templates/interface/${facts['os']['family']}.erb
 #
 # [*restart_all_nic*]
 #   Boolean. Default: true
@@ -184,7 +184,7 @@ define network::interface (
 
   Boolean $enable        = true,
   $ensure                = 'present',
-  $template              = "network/interface/${::osfamily}.erb",
+  $template              = "network/interface/${facts['os']['family']}.erb",
   $options               = undef,
   $interface             = $name,
   Boolean $restart_all_nic = true,
@@ -425,7 +425,7 @@ define network::interface (
   }
 
   # Redhat and Suse specific
-  if $::operatingsystem == 'SLES' and $::operatingsystemrelease =~ /^12/ {
+  if $facts['os']['name'] == 'SLES' and $facts['os']['release']['full'] =~ /^12/ {
     $bootproto_false = 'static'
   } else {
     $bootproto_false = 'none'
@@ -489,7 +489,7 @@ define network::interface (
     $network_notify = $network::manage_config_file_notify
   }
 
-  case $::osfamily {
+  case $facts['os']['family'] {
 
     'Debian': {
       if $vlan_raw_device {
@@ -501,7 +501,7 @@ define network::interface (
       }
 
       if $network::config_file_per_interface {
-        if $::operatingsystem == 'CumulusLinux' {
+        if $facts['os']['name'] == 'CumulusLinux' {
           file { "interface-${name}":
             path    => "/etc/network/interfaces.d/${name}",
             content => template($template),
@@ -598,7 +598,7 @@ define network::interface (
     }
 
     'Solaris': {
-      if $::operatingsystemrelease == '5.11' {
+      if $facts['os']['release']['full'] == '5.11' {
         if ! defined(Service['svc:/network/physical:nwam']) {
           service { 'svc:/network/physical:nwam':
             ensure => stopped,
@@ -611,7 +611,7 @@ define network::interface (
           }
         }
       }
-      case $::operatingsystemmajrelease {
+      case $facts['os']['release']['major'] {
         '11','5': {
           if $enable_dhcp {
             $create_ip_command = "ipadm create-addr -T dhcp ${title}/dhcp"
@@ -639,10 +639,10 @@ define network::interface (
         require => Exec["create ipaddr ${title}"],
         tag     => 'solaris',
       }
-      host { $::fqdn:
+      host { $facts['networking']['fqdn']:
         ensure       => present,
         ip           => $ipaddress,
-        host_aliases => [$::hostname],
+        host_aliases => [$facts['networking']['hostname']],
         require      => File["hostname iface ${title}"],
       }
       if ! defined(Service['svc:/network/physical:default']) {
@@ -658,7 +658,7 @@ define network::interface (
     }
 
     default: {
-      alert("${::operatingsystem} not supported. No changes done here.")
+      alert("${facts['os']['name']} not supported. No changes done here.")
     }
 
   }

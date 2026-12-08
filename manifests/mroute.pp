@@ -52,7 +52,7 @@ define network::mroute (
     default         => $config_file_notify,
   }
 
-  case $::osfamily {
+  case $facts['os']['family'] {
     'RedHat': {
       file { "route-${name}":
         ensure  => $ensure,
